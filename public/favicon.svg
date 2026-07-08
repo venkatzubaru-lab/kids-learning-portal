@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-label="Math Rocket">
+  <rect width="128" height="128" rx="24" fill="#5cd1f5"/>
+  <path d="M64 8 C82 24 88 47 82 78 H46 C40 47 46 24 64 8 Z" fill="#ffffff"/>
+  <path d="M46 78 L22 108 L54 94 Z" fill="#ff6b5c"/>
+  <path d="M82 78 L106 108 L74 94 Z" fill="#ff6b5c"/>
+  <circle cx="64" cy="48" r="13" fill="#5cd1f5" stroke="#0d3861" stroke-width="6"/>
+  <path d="M54 92 C58 111 70 111 74 92 Z" fill="#ffd63d"/>
+  <path d="M52 78 H76" stroke="#0d3861" stroke-width="7" stroke-linecap="round"/>
+</svg>
