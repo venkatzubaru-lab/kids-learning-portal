@@ -46,7 +46,9 @@ export default function LandingPage() {
           <div className="grid grid-cols-2 gap-3">
             {learningApps.map((app) => (
               <div className={`rounded-lg bg-gradient-to-br ${app.gradient} p-4`} key={app.slug}>
-                <div className="mb-7 text-4xl">{app.icon === "Rocket" ? "🚀" : "🍕"}</div>
+                <div className="mb-7 text-4xl">
+                  {app.icon === "Rocket" ? "🚀" : app.icon === "Pizza" ? "🍕" : app.icon === "Clock3" ? "🕒" : "😊"}
+                </div>
                 <h2 className="text-xl font-black text-slate-950">{app.name}</h2>
                 <p className="mt-1 text-sm font-extrabold text-slate-700">{app.category}</p>
               </div>

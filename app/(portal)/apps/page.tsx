@@ -23,7 +23,7 @@ export default async function AppsPage() {
         {apps.map((app) => (
           <LearningAppCard
             app={app}
-            cta="Open app"
+            cta="Open App"
             key={app.slug}
             progress={progress.find((item) => item.app_id === app.slug)}
           />

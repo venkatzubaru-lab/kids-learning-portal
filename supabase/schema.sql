@@ -130,7 +130,9 @@ insert into public.apps
   (id, slug, name, short_name, description, category, icon, accent, gradient, session_length, sort_order, is_active)
 values
   ('math-rocket', 'math-rocket', 'Math Rocket', 'Rocket', 'Blast through number and symbol math questions.', 'Numbers', 'Rocket', 'text-sky-700', 'from-sky-300 via-violet-200 to-yellow-200', 20, 1, true),
-  ('food-fractions', 'food-fractions', 'Food Fractions', 'Fractions', 'Learn halves, thirds, quarters, and more using tasty food.', 'Fractions', 'Pizza', 'text-orange-700', 'from-orange-200 via-yellow-100 to-emerald-100', 10, 2, true)
+  ('food-fractions', 'food-fractions', 'Food Fractions', 'Fractions', 'Learn halves, thirds, quarters, and more using tasty food.', 'Fractions', 'Pizza', 'text-orange-700', 'from-orange-200 via-yellow-100 to-emerald-100', 10, 2, true),
+  ('emotion-faces', 'emotion-faces', 'Emotion Faces Game', 'Feelings', 'Learn feelings with faces, stories, and calming games.', 'Feelings', 'Smile', 'text-pink-700', 'from-pink-200 via-yellow-100 to-sky-100', 10, 3, true),
+  ('time-learning-clock', 'time-learning-clock', 'Time Learning Clock', 'Clock', 'Learn clocks, daily routines, and time with fun games.', 'Time', 'Clock3', 'text-indigo-700', 'from-indigo-200 via-sky-100 to-yellow-100', 10, 4, true)
 on conflict (id) do update set
   slug = excluded.slug,
   name = excluded.name,

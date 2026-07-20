@@ -53,6 +53,22 @@ To update the visible app catalog:
 
 That SQL hides Money Shop, Chess Kids, and Zoo Learning, then adds Food Fractions so progress can save against the `food-fractions` app id.
 
+To add Emotion Faces Game to an existing Supabase database:
+
+1. Open `supabase/migrations/003_add_emotion_faces_game.sql`.
+2. Paste the SQL into the Supabase SQL Editor.
+3. Click Run.
+
+That SQL adds the `emotion-faces` app row so the portal can show the app and save progress against the Emotion Faces Game id.
+
+To add Time Learning Clock to an existing Supabase database:
+
+1. Open `supabase/migrations/004_add_time_learning_clock.sql`.
+2. Paste the SQL into the Supabase SQL Editor.
+3. Click Run.
+
+That SQL adds the `time-learning-clock` app row so the portal can show the app and save progress against the Time Learning Clock id.
+
 Full child profile SQL setup:
 
 ```sql

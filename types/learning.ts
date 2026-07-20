@@ -1,4 +1,4 @@
-export type AppSlug = "math-rocket" | "food-fractions";
+export type AppSlug = "math-rocket" | "food-fractions" | "emotion-faces" | "time-learning-clock";
 
 export type Reward = {
   threshold: number;

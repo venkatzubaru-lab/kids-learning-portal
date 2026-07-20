@@ -7,16 +7,19 @@ import { AppIcon } from "./AppIcon";
 export function LearningAppCard({
   app,
   progress,
-  cta = "Play"
+  cta = "Open App"
 }: {
   app: LearningApp;
   progress?: AppProgress;
   cta?: string;
 }) {
+  const directRoutes = new Set(["emotion-faces", "time-learning-clock"]);
+  const href = directRoutes.has(app.slug) ? `/${app.slug}` : `/apps/${app.slug}`;
+
   return (
     <Link
       className="app-card focus-ring group grid gap-4 overflow-hidden p-4 transition hover:-translate-y-1"
-      href={`/apps/${app.slug}`}
+      href={href}
     >
       <div className={`rounded-lg bg-gradient-to-br ${app.gradient} p-4`}>
         <div className="mb-10 grid size-14 place-items-center rounded-lg bg-white/80 text-slate-950">

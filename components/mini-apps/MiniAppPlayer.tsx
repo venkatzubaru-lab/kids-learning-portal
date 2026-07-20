@@ -4,7 +4,9 @@ import { CheckCircle2, Loader2, RotateCcw, Star, Trophy } from "lucide-react";
 import { useMemo, useState } from "react";
 import { saveLearningSession } from "@/lib/supabase/progress-client";
 import type { AppProgress, ChildProfile, LearningApp } from "@/types/learning";
+import { EmotionFacesApp } from "./EmotionFacesApp";
 import { FoodFractionsApp } from "./FoodFractionsApp";
+import { TimeLearningClockApp } from "./TimeLearningClockApp";
 
 type Challenge = {
   prompt: string;
@@ -282,6 +284,14 @@ function QuickQuizPlayer({
 export function MiniAppPlayer(props: MiniAppPlayerProps) {
   if (props.app.slug === "food-fractions") {
     return <FoodFractionsApp {...props} />;
+  }
+
+  if (props.app.slug === "emotion-faces") {
+    return <EmotionFacesApp {...props} />;
+  }
+
+  if (props.app.slug === "time-learning-clock") {
+    return <TimeLearningClockApp {...props} />;
   }
 
   return <QuickQuizPlayer {...props} />;

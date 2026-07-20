@@ -34,6 +34,40 @@ export const learningApps: LearningApp[] = [
       { threshold: 25, label: "Cake Cutter" },
       { threshold: 55, label: "Fraction Chef" }
     ]
+  },
+  {
+    id: "emotion-faces",
+    slug: "emotion-faces",
+    name: "Emotion Faces Game",
+    shortName: "Feelings",
+    description: "Learn feelings with faces, stories, and calming games.",
+    category: "Feelings",
+    icon: "Smile",
+    accent: "text-pink-700",
+    gradient: "from-pink-200 via-yellow-100 to-sky-100",
+    sessionLength: 10,
+    rewards: [
+      { threshold: 5, label: "Feeling Finder" },
+      { threshold: 15, label: "Face Matcher" },
+      { threshold: 30, label: "Calm Breathing Hero" }
+    ]
+  },
+  {
+    id: "time-learning-clock",
+    slug: "time-learning-clock",
+    name: "Time Learning Clock",
+    shortName: "Clock",
+    description: "Learn clocks, daily routines, and time with fun games.",
+    category: "Time",
+    icon: "Clock3",
+    accent: "text-indigo-700",
+    gradient: "from-indigo-200 via-sky-100 to-yellow-100",
+    sessionLength: 10,
+    rewards: [
+      { threshold: 5, label: "Learn Time Star" },
+      { threshold: 15, label: "Clock Helper" },
+      { threshold: 30, label: "Time Genius" }
+    ]
   }
 ];
 
