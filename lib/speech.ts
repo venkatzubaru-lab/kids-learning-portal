@@ -67,17 +67,8 @@ export const stopSpeaking = () => {
   getSpeechSynthesis()?.cancel();
 };
 
-export const speakText = (text: string) => {
-  const synthesis = getSpeechSynthesis();
-  const trimmedText = text.trim();
-
-  if (!synthesis || !trimmedText || typeof SpeechSynthesisUtterance === "undefined") {
-    return;
-  }
-
-  synthesis.cancel();
-
-  const utterance = new SpeechSynthesisUtterance(trimmedText);
+const createUtterance = (text: string) => {
+  const utterance = new SpeechSynthesisUtterance(text);
   const voice = getPreferredFemaleVoice();
 
   if (voice) {
@@ -89,5 +80,47 @@ export const speakText = (text: string) => {
   utterance.pitch = 1.08;
   utterance.volume = 1;
 
-  synthesis.speak(utterance);
+  return utterance;
 };
+
+export const speakText = (text: string) => {
+  const synthesis = getSpeechSynthesis();
+  const trimmedText = text.trim();
+
+  if (!synthesis || !trimmedText || typeof SpeechSynthesisUtterance === "undefined") {
+    return;
+  }
+
+  synthesis.cancel();
+
+  synthesis.speak(createUtterance(trimmedText));
+};
+
+export const speakTextAndWait = (text: string) =>
+  new Promise<void>((resolve) => {
+    const synthesis = getSpeechSynthesis();
+    const trimmedText = text.trim();
+
+    if (!synthesis || !trimmedText || typeof SpeechSynthesisUtterance === "undefined") {
+      resolve();
+      return;
+    }
+
+    const utterance = createUtterance(trimmedText);
+    let finished = false;
+
+    const finish = () => {
+      if (finished) {
+        return;
+      }
+
+      finished = true;
+      resolve();
+    };
+
+    utterance.onend = finish;
+    utterance.onerror = finish;
+
+    synthesis.cancel();
+    synthesis.speak(utterance);
+  });

@@ -16,7 +16,7 @@ import {
   Volume2
 } from "lucide-react";
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
-import { initializeSpeechVoices, speakText, stopSpeaking } from "@/lib/speech";
+import { initializeSpeechVoices, speakText, speakTextAndWait, stopSpeaking } from "@/lib/speech";
 import type { AppProgress, ChildProfile, LearningApp } from "@/types/learning";
 
 type Screen = "home" | "learn" | "clock" | "routine" | "quiz" | "rewards" | "settings";
@@ -42,12 +42,15 @@ type ClockQuestion = TimeValue & {
   answerText: string;
 };
 
+type RoutinePeriod = "morning" | "school" | "afternoon" | "evening" | "night";
+
 type Routine = TimeValue & {
   id: string;
   activity: string;
   timeLabel: string;
-  period: string;
+  period: RoutinePeriod;
   icon: string;
+  sequence: number;
 };
 
 type ChoiceQuestion = {
@@ -57,6 +60,20 @@ type ChoiceQuestion = {
   options: string[];
   icon: string;
   correctMessage: string;
+};
+
+type DailyRoutineQuestionType =
+  | "activity-at-time"
+  | "time-for-activity"
+  | "before"
+  | "after"
+  | "period"
+  | "next"
+  | "first";
+
+type DailyRoutineQuestion = ChoiceQuestion & {
+  routineId: string;
+  questionType: DailyRoutineQuestionType;
 };
 
 const sessionLength = 10;
@@ -107,14 +124,26 @@ const learnCards: LearnCard[] = [
 ];
 
 const routines: Routine[] = [
-  { id: "wake-up", activity: "Wake Up", timeLabel: "7:00", hour: 7, minute: 0, period: "morning", icon: "🌅" },
-  { id: "brush-teeth", activity: "Brush Teeth", timeLabel: "7:30", hour: 7, minute: 30, period: "morning", icon: "🪥" },
-  { id: "eat-breakfast", activity: "Eat Breakfast", timeLabel: "8:00", hour: 8, minute: 0, period: "morning", icon: "🍽️" },
-  { id: "go-school", activity: "Go to School", timeLabel: "9:00", hour: 9, minute: 0, period: "morning", icon: "🎒" },
-  { id: "eat-lunch", activity: "Eat Lunch", timeLabel: "12:00", hour: 12, minute: 0, period: "afternoon", icon: "🍱" },
-  { id: "play-time", activity: "Play Time", timeLabel: "5:00", hour: 5, minute: 0, period: "evening", icon: "🧸" },
-  { id: "eat-dinner", activity: "Eat Dinner", timeLabel: "7:00", hour: 7, minute: 0, period: "evening", icon: "🍛" },
-  { id: "bedtime", activity: "Bedtime", timeLabel: "8:30", hour: 8, minute: 30, period: "night", icon: "🛏️" }
+  { id: "wake-up", activity: "Wake Up", timeLabel: "7:00", hour: 7, minute: 0, period: "morning", icon: "🌅", sequence: 1 },
+  { id: "brush-teeth", activity: "Brush Teeth", timeLabel: "7:30", hour: 7, minute: 30, period: "morning", icon: "🪥", sequence: 2 },
+  { id: "wash-face", activity: "Wash Face", timeLabel: "7:40", hour: 7, minute: 40, period: "morning", icon: "🧼", sequence: 3 },
+  { id: "get-dressed", activity: "Get Dressed", timeLabel: "7:50", hour: 7, minute: 50, period: "morning", icon: "👕", sequence: 4 },
+  { id: "eat-breakfast", activity: "Eat Breakfast", timeLabel: "8:00", hour: 8, minute: 0, period: "morning", icon: "🍽️", sequence: 5 },
+  { id: "pack-school-bag", activity: "Pack School Bag", timeLabel: "8:20", hour: 8, minute: 20, period: "morning", icon: "🎒", sequence: 6 },
+  { id: "leave-for-school", activity: "Leave for School", timeLabel: "8:30", hour: 8, minute: 30, period: "morning", icon: "🚌", sequence: 7 },
+  { id: "morning-assembly", activity: "Morning Assembly", timeLabel: "9:00", hour: 9, minute: 0, period: "school", icon: "🏫", sequence: 8 },
+  { id: "reading-time", activity: "Reading Time", timeLabel: "10:00", hour: 10, minute: 0, period: "school", icon: "📖", sequence: 9 },
+  { id: "snack-time", activity: "Snack Time", timeLabel: "10:30", hour: 10, minute: 30, period: "school", icon: "🍎", sequence: 10 },
+  { id: "drawing-class", activity: "Drawing Class", timeLabel: "11:00", hour: 11, minute: 0, period: "school", icon: "🎨", sequence: 11 },
+  { id: "lunch-time", activity: "Lunch Time", timeLabel: "12:00", hour: 12, minute: 0, period: "school", icon: "🍱", sequence: 12 },
+  { id: "return-home", activity: "Return Home", timeLabel: "3:30", hour: 3, minute: 30, period: "afternoon", icon: "🏠", sequence: 13 },
+  { id: "wash-hands", activity: "Wash Hands", timeLabel: "3:45", hour: 3, minute: 45, period: "afternoon", icon: "🧴", sequence: 14 },
+  { id: "homework", activity: "Homework", timeLabel: "4:00", hour: 4, minute: 0, period: "afternoon", icon: "✏️", sequence: 15 },
+  { id: "play-time", activity: "Play Time", timeLabel: "5:00", hour: 5, minute: 0, period: "afternoon", icon: "🧸", sequence: 16 },
+  { id: "bath-time", activity: "Bath Time", timeLabel: "6:00", hour: 6, minute: 0, period: "evening", icon: "🛁", sequence: 17 },
+  { id: "eat-dinner", activity: "Eat Dinner", timeLabel: "7:00", hour: 7, minute: 0, period: "evening", icon: "🍛", sequence: 18 },
+  { id: "story-time", activity: "Story Time", timeLabel: "8:00", hour: 8, minute: 0, period: "evening", icon: "📚", sequence: 19 },
+  { id: "bedtime", activity: "Bedtime", timeLabel: "8:30", hour: 8, minute: 30, period: "night", icon: "🛏️", sequence: 20 }
 ];
 
 const quizBank: ChoiceQuestion[] = [
@@ -278,47 +307,256 @@ const createClockSession = (difficulty: Difficulty) => {
     });
 };
 
-const getActivityOptions = (correct: Routine) =>
-  shuffleArray([
+const orderedRoutines = [...routines].sort((first, second) => first.sequence - second.sequence);
+
+const timeLabelsUsedMoreThanOnce = new Set(
+  routines
+    .filter((routine) => routines.some((otherRoutine) => otherRoutine.id !== routine.id && otherRoutine.timeLabel === routine.timeLabel))
+    .map((routine) => routine.timeLabel)
+);
+
+const routineActionText = (routine: Routine) => {
+  const actionTextByRoutineId: Partial<Record<string, string>> = {
+    "bath-time": "take a bath",
+    bedtime: "go to bed",
+    "brush-teeth": "brush teeth",
+    "drawing-class": "have drawing class",
+    "eat-breakfast": "eat breakfast",
+    "eat-dinner": "eat dinner",
+    "get-dressed": "get dressed",
+    homework: "do homework",
+    "leave-for-school": "leave for school",
+    "lunch-time": "eat lunch",
+    "morning-assembly": "go to morning assembly",
+    "pack-school-bag": "pack the school bag",
+    "play-time": "play",
+    "return-home": "return home",
+    "snack-time": "eat a snack",
+    "story-time": "read a story",
+    "reading-time": "read",
+    "wash-face": "wash our face",
+    "wash-hands": "wash hands",
+    "wake-up": "wake up"
+  };
+
+  return actionTextByRoutineId[routine.id] ?? routine.activity.toLowerCase();
+};
+
+const routinePeriodPhrase = (period: RoutinePeriod) => {
+  if (period === "night") return "at night";
+  if (period === "school") return "at school";
+  return `in the ${period}`;
+};
+
+const getRoutineTimePrompt = (routine: Routine) =>
+  timeLabelsUsedMoreThanOnce.has(routine.timeLabel) ? `${routine.timeLabel} ${routinePeriodPhrase(routine.period)}` : routine.timeLabel;
+
+const createUniqueOptions = (correct: string, incorrectOptions: string[], count = 4) => {
+  const uniqueIncorrectOptions = Array.from(new Set(incorrectOptions.filter((option) => option !== correct)));
+  return shuffleArray([correct, ...shuffleArray(uniqueIncorrectOptions).slice(0, count - 1)]);
+};
+
+const getActivityOptions = (correct: Routine, count = 4) =>
+  createUniqueOptions(
     correct.activity,
-    ...shuffleArray(routines.filter((routine) => routine.id !== correct.id))
-      .slice(0, 2)
-      .map((routine) => routine.activity)
-  ]);
+    routines.filter((routine) => routine.id !== correct.id).map((routine) => routine.activity),
+    count
+  );
 
-const getTimeOptions = (correct: Routine) =>
-  shuffleArray([
+const getTimeOptions = (correct: Routine, count = 4) =>
+  createUniqueOptions(
     correct.timeLabel,
-    ...shuffleArray(routines.filter((routine) => routine.timeLabel !== correct.timeLabel))
-      .slice(0, 2)
-      .map((routine) => routine.timeLabel)
-  ]);
+    routines.filter((routine) => routine.timeLabel !== correct.timeLabel).map((routine) => routine.timeLabel),
+    count
+  );
 
-const createRoutineSession = () =>
-  Array.from({ length: sessionLength }, (_, index) => {
-    const routine = shuffleArray(routines)[0];
-    const askActivity = Math.random() < 0.5;
+const periodPromptText = (period: RoutinePeriod) => {
+  if (period === "night") return "What do we usually do at night?";
+  if (period === "school") return "What do we usually do at school?";
+  return `What do we usually do in the ${period}?`;
+};
 
-    if (askActivity) {
-      return {
-        id: `routine-activity-${routine.id}-${index}`,
-        prompt: `What do we do at ${timeToWords(routine)} in the ${routine.period}?`,
-        correct: routine.activity,
-        options: getActivityOptions(routine),
-        icon: routine.icon,
-        correctMessage: `Correct! We ${routine.activity.toLowerCase()} at ${routine.timeLabel}.`
-      };
-    }
+const createDailyRoutineQuestionBank = (difficulty: Difficulty): DailyRoutineQuestion[] => {
+  const questions: DailyRoutineQuestion[] = [];
 
-    return {
-      id: `routine-time-${routine.id}-${index}`,
-      prompt: `What time do we ${routine.activity.toLowerCase()}?`,
+  orderedRoutines.forEach((routine) => {
+    questions.push({
+      id: `routine-activity-at-time-${routine.id}`,
+      routineId: routine.id,
+      questionType: "activity-at-time",
+      prompt: `What do we do at ${getRoutineTimePrompt(routine)}?`,
+      correct: routine.activity,
+      options: getActivityOptions(routine),
+      icon: routine.icon,
+      correctMessage: `Correct! We ${routineActionText(routine)} at ${routine.timeLabel}.`
+    });
+
+    questions.push({
+      id: `routine-time-for-activity-${routine.id}`,
+      routineId: routine.id,
+      questionType: "time-for-activity",
+      prompt: `What time do we ${routineActionText(routine)}?`,
       correct: routine.timeLabel,
       options: getTimeOptions(routine),
       icon: routine.icon,
-      correctMessage: `Correct! We ${routine.activity.toLowerCase()} at ${routine.timeLabel}.`
-    };
+      correctMessage: `Correct! We ${routineActionText(routine)} at ${routine.timeLabel}.`
+    });
   });
+
+  if (difficulty === "medium" || difficulty === "hard") {
+    orderedRoutines.forEach((routine, index) => {
+      const previousRoutine = orderedRoutines[index - 1];
+      const nextRoutine = orderedRoutines[index + 1];
+
+      if (previousRoutine) {
+        questions.push({
+          id: `routine-before-${routine.id}`,
+          routineId: previousRoutine.id,
+          questionType: "before",
+          prompt: `Which activity happens before ${routineActionText(routine)}?`,
+          correct: previousRoutine.activity,
+          options: getActivityOptions(previousRoutine),
+          icon: previousRoutine.icon,
+          correctMessage: `Correct! ${previousRoutine.activity} happens before ${routine.activity}.`
+        });
+      }
+
+      if (nextRoutine) {
+        questions.push({
+          id: `routine-after-${routine.id}`,
+          routineId: nextRoutine.id,
+          questionType: "after",
+          prompt: `Which activity happens after ${routineActionText(routine)}?`,
+          correct: nextRoutine.activity,
+          options: getActivityOptions(nextRoutine),
+          icon: nextRoutine.icon,
+          correctMessage: `Correct! ${nextRoutine.activity} happens after ${routine.activity}.`
+        });
+      }
+    });
+  }
+
+  if (difficulty === "hard") {
+    orderedRoutines.forEach((routine) => {
+      const wrongPeriodActivities = routines
+        .filter((otherRoutine) => otherRoutine.period !== routine.period)
+        .map((otherRoutine) => otherRoutine.activity);
+
+      questions.push({
+        id: `routine-period-${routine.period}-${routine.id}`,
+        routineId: routine.id,
+        questionType: "period",
+        prompt: periodPromptText(routine.period),
+        correct: routine.activity,
+        options: createUniqueOptions(routine.activity, wrongPeriodActivities),
+        icon: routine.icon,
+        correctMessage: `Correct! ${routine.activity} is part of our ${routine.period} routine.`
+      });
+    });
+
+    for (let index = 2; index < orderedRoutines.length; index += 1) {
+      const firstRoutine = orderedRoutines[index - 2];
+      const secondRoutine = orderedRoutines[index - 1];
+      const correctRoutine = orderedRoutines[index];
+
+      questions.push({
+        id: `routine-next-${correctRoutine.id}`,
+        routineId: correctRoutine.id,
+        questionType: "next",
+        prompt: `Which activity comes next? ${firstRoutine.activity}, ${secondRoutine.activity}, ?`,
+        correct: correctRoutine.activity,
+        options: getActivityOptions(correctRoutine),
+        icon: correctRoutine.icon,
+        correctMessage: `Correct! ${correctRoutine.activity} comes next.`
+      });
+    }
+
+    Array.from({ length: orderedRoutines.length }).forEach((_, index) => {
+      const activityChoices = shuffleArray(orderedRoutines).slice(0, 3).sort((first, second) => first.sequence - second.sequence);
+      const correctRoutine = activityChoices[0];
+      const optionLabels = activityChoices.map((routine) => routine.activity);
+
+      questions.push({
+        id: `routine-first-${correctRoutine.id}-${index}`,
+        routineId: correctRoutine.id,
+        questionType: "first",
+        prompt: `Which activity happens first: ${optionLabels.join(", ")}?`,
+        correct: correctRoutine.activity,
+        options: shuffleArray(optionLabels),
+        icon: correctRoutine.icon,
+        correctMessage: `Correct! ${correctRoutine.activity} happens first.`
+      });
+    });
+  }
+
+  return questions;
+};
+
+const DailyRoutineSessionGenerator = {
+  generate(count: number, difficulty: Difficulty): DailyRoutineQuestion[] {
+    const questionBank = shuffleArray(createDailyRoutineQuestionBank(difficulty));
+    const selectedQuestions: DailyRoutineQuestion[] = [];
+    const usedRoutineIds = new Set<string>();
+    const usedPrompts = new Set<string>();
+
+    const addQuestion = (question: DailyRoutineQuestion) => {
+      if (usedRoutineIds.has(question.routineId) || usedPrompts.has(question.prompt)) {
+        return false;
+      }
+
+      selectedQuestions.push({ ...question, options: shuffleArray(question.options) });
+      usedRoutineIds.add(question.routineId);
+      usedPrompts.add(question.prompt);
+      return true;
+    };
+
+    const addQuestionsWhere = (predicate: (question: DailyRoutineQuestion) => boolean, maximum: number) => {
+      let added = 0;
+
+      for (const question of questionBank.filter(predicate)) {
+        if (selectedQuestions.length >= count || added >= maximum) {
+          break;
+        }
+
+        if (addQuestion(question)) {
+          added += 1;
+        }
+      }
+    };
+
+    const addQuestionsByType = (types: DailyRoutineQuestionType[], maximum: number) => {
+      addQuestionsWhere((question) => types.includes(question.questionType), maximum);
+    };
+
+    if (difficulty === "medium") {
+      addQuestionsByType(["before", "after"], 3);
+    }
+
+    if (difficulty === "hard") {
+      addQuestionsWhere(
+        (question) =>
+          question.questionType === "period" &&
+          (question.prompt === periodPromptText("morning") || question.prompt === periodPromptText("night")),
+        2
+      );
+      addQuestionsByType(["next", "first"], 3);
+      addQuestionsByType(["before", "after"], 2);
+    }
+
+    for (const question of questionBank) {
+      if (selectedQuestions.length >= count) {
+        break;
+      }
+
+      addQuestion(question);
+    }
+
+    return shuffleArray(selectedQuestions).slice(0, count);
+  }
+};
+
+const generateDailyRoutineSession = (count: number, difficulty: Difficulty) =>
+  DailyRoutineSessionGenerator.generate(count, difficulty);
 
 const createQuizSession = () =>
   shuffleArray(quizBank).map((question) => ({
@@ -353,11 +591,13 @@ export function TimeLearningClockApp({
   const [clockHadWrongTry, setClockHadWrongTry] = useState(false);
   const [clockFeedback, setClockFeedback] = useState("");
 
-  const [routineQuestions, setRoutineQuestions] = useState<ChoiceQuestion[]>([]);
+  const [routineQuestions, setRoutineQuestions] = useState<DailyRoutineQuestion[]>([]);
   const [routineIndex, setRoutineIndex] = useState(0);
   const [routineSelected, setRoutineSelected] = useState<string | null>(null);
   const [routineScore, setRoutineScore] = useState(0);
   const [routineFeedback, setRoutineFeedback] = useState("");
+  const [routineFeedbackReady, setRoutineFeedbackReady] = useState(true);
+  const [routineBadgeAwarded, setRoutineBadgeAwarded] = useState(false);
 
   const [quizQuestions, setQuizQuestions] = useState<ChoiceQuestion[]>([]);
   const [quizIndex, setQuizIndex] = useState(0);
@@ -512,6 +752,9 @@ export function TimeLearningClockApp({
         speakText(currentNarration);
       } else {
         stopSpeaking();
+        if (screen === "routine" && routineFeedback) {
+          setRoutineFeedbackReady(true);
+        }
       }
       return next;
     });
@@ -604,11 +847,13 @@ export function TimeLearningClockApp({
   };
 
   const startRoutineGame = () => {
-    setRoutineQuestions(createRoutineSession());
+    setRoutineQuestions(generateDailyRoutineSession(sessionLength, difficulty));
     setRoutineIndex(0);
     setRoutineSelected(null);
     setRoutineScore(0);
     setRoutineFeedback("");
+    setRoutineFeedbackReady(true);
+    setRoutineBadgeAwarded(false);
     setScreen("routine");
   };
 
@@ -622,22 +867,31 @@ export function TimeLearningClockApp({
 
     setRoutineSelected(answer);
     setRoutineFeedback(message);
+    setRoutineFeedbackReady(!voiceEnabled);
     setRoutineScore((current) => current + (correct ? 1 : 0));
-    narrate(message);
+
+    if (voiceEnabled) {
+      void speakTextAndWait(message).then(() => setRoutineFeedbackReady(true));
+    }
   };
 
   const nextRoutineQuestion = () => {
     if (routineIndex + 1 >= routineQuestions.length) {
-      awardBadge("routineHero");
+      if (!routineBadgeAwarded) {
+        awardBadge("routineHero");
+        setRoutineBadgeAwarded(true);
+      }
       setRoutineIndex(routineQuestions.length);
       setRoutineSelected(null);
       setRoutineFeedback("");
+      setRoutineFeedbackReady(true);
       return;
     }
 
     setRoutineIndex((current) => current + 1);
     setRoutineSelected(null);
     setRoutineFeedback("");
+    setRoutineFeedbackReady(true);
   };
 
   const startQuiz = () => {
@@ -890,19 +1144,16 @@ export function TimeLearningClockApp({
 
   if (screen === "routine" && currentRoutineQuestion) {
     return (
-      <ChoiceGameScreen
+      <DailyRoutineGame
         backButton={backToTimeHome}
         current={routineIndex + 1}
         feedback={routineFeedback}
-        icon={currentRoutineQuestion.icon}
-        label="Daily Routine"
+        feedbackReady={routineFeedbackReady}
         onNext={nextRoutineQuestion}
         onSelect={chooseRoutineAnswer}
-        options={currentRoutineQuestion.options}
-        prompt={currentRoutineQuestion.prompt}
+        question={currentRoutineQuestion}
         selected={routineSelected}
         total={routineQuestions.length}
-        correct={currentRoutineQuestion.correct}
         nextLabel={routineIndex + 1 === routineQuestions.length ? "See score" : "Next routine"}
         voiceControls={voiceControls}
       />
@@ -1115,11 +1366,13 @@ function ProgressHeader({ current, label, total }: { current: number; label: str
 function FeedbackPanel({
   correct,
   message,
+  nextDisabled = false,
   nextLabel,
   onNext
 }: {
   correct: boolean;
   message: string;
+  nextDisabled?: boolean;
   nextLabel: string;
   onNext?: () => void;
 }) {
@@ -1134,11 +1387,57 @@ function FeedbackPanel({
         <p className="text-xl font-black text-slate-950">{message}</p>
       </div>
       {onNext ? (
-        <button className="primary-button mt-4" onClick={onNext} type="button">
+        <button className="primary-button mt-4" disabled={nextDisabled} onClick={onNext} type="button">
           {nextLabel}
         </button>
       ) : null}
     </section>
+  );
+}
+
+function DailyRoutineGame({
+  backButton,
+  current,
+  feedback,
+  feedbackReady,
+  nextLabel,
+  onNext,
+  onSelect,
+  question,
+  selected,
+  total,
+  voiceControls
+}: {
+  backButton: ReactNode;
+  current: number;
+  feedback: string;
+  feedbackReady: boolean;
+  nextLabel: string;
+  onNext: () => void;
+  onSelect: (answer: string) => void;
+  question: DailyRoutineQuestion;
+  selected: string | null;
+  total: number;
+  voiceControls: ReactNode;
+}) {
+  return (
+    <ChoiceGameScreen
+      backButton={backButton}
+      correct={question.correct}
+      current={current}
+      feedback={feedback}
+      icon={question.icon}
+      label="Daily Routine"
+      nextDisabled={!feedbackReady}
+      nextLabel={nextLabel}
+      onNext={onNext}
+      onSelect={onSelect}
+      options={question.options}
+      prompt={question.prompt}
+      selected={selected}
+      total={total}
+      voiceControls={voiceControls}
+    />
   );
 }
 
@@ -1149,6 +1448,7 @@ function ChoiceGameScreen({
   feedback,
   icon,
   label,
+  nextDisabled = false,
   nextLabel,
   onNext,
   onSelect,
@@ -1164,6 +1464,7 @@ function ChoiceGameScreen({
   feedback: string;
   icon: string;
   label: string;
+  nextDisabled?: boolean;
   nextLabel: string;
   onNext: () => void;
   onSelect: (answer: string) => void;
@@ -1190,7 +1491,7 @@ function ChoiceGameScreen({
         </div>
       </section>
 
-      <div className="grid gap-3 sm:grid-cols-3">
+      <div className={options.length > 3 ? "grid gap-3 sm:grid-cols-2 lg:grid-cols-4" : "grid gap-3 sm:grid-cols-3"}>
         {options.map((option) => {
           const isSelected = selected === option;
           const isCorrect = option === correct;
@@ -1216,7 +1517,7 @@ function ChoiceGameScreen({
       </div>
 
       {feedback ? (
-        <FeedbackPanel correct={selected === correct} message={feedback} nextLabel={nextLabel} onNext={onNext} />
+        <FeedbackPanel correct={selected === correct} message={feedback} nextDisabled={nextDisabled} nextLabel={nextLabel} onNext={onNext} />
       ) : null}
     </section>
   );
