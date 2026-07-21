@@ -15,7 +15,7 @@ import {
   Trophy,
   Volume2
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { initializeSpeechVoices, speakText, speakTextAndWait, stopSpeaking } from "@/lib/speech";
 import type { AppProgress, ChildProfile, LearningApp } from "@/types/learning";
 
@@ -319,7 +319,7 @@ const routineActionText = (routine: Routine) => {
   const actionTextByRoutineId: Partial<Record<string, string>> = {
     "bath-time": "take a bath",
     bedtime: "go to bed",
-    "brush-teeth": "brush teeth",
+    "brush-teeth": "brush our teeth",
     "drawing-class": "have drawing class",
     "eat-breakfast": "eat breakfast",
     "eat-dinner": "eat dinner",
@@ -328,14 +328,14 @@ const routineActionText = (routine: Routine) => {
     "leave-for-school": "leave for school",
     "lunch-time": "eat lunch",
     "morning-assembly": "go to morning assembly",
-    "pack-school-bag": "pack the school bag",
+    "pack-school-bag": "pack our school bag",
     "play-time": "play",
     "return-home": "return home",
     "snack-time": "eat a snack",
     "story-time": "read a story",
     "reading-time": "read",
     "wash-face": "wash our face",
-    "wash-hands": "wash hands",
+    "wash-hands": "wash our hands",
     "wake-up": "wake up"
   };
 
@@ -413,7 +413,7 @@ const createDailyRoutineQuestionBank = (difficulty: Difficulty): DailyRoutineQue
           id: `routine-before-${routine.id}`,
           routineId: previousRoutine.id,
           questionType: "before",
-          prompt: `Which activity happens before ${routineActionText(routine)}?`,
+          prompt: `Which activity happens before ${routine.activity}?`,
           correct: previousRoutine.activity,
           options: getActivityOptions(previousRoutine),
           icon: previousRoutine.icon,
@@ -426,7 +426,7 @@ const createDailyRoutineQuestionBank = (difficulty: Difficulty): DailyRoutineQue
           id: `routine-after-${routine.id}`,
           routineId: nextRoutine.id,
           questionType: "after",
-          prompt: `Which activity happens after ${routineActionText(routine)}?`,
+          prompt: `Which activity happens after ${routine.activity}?`,
           correct: nextRoutine.activity,
           options: getActivityOptions(nextRoutine),
           icon: nextRoutine.icon,
@@ -604,6 +604,7 @@ export function TimeLearningClockApp({
   const [quizSelected, setQuizSelected] = useState<string | null>(null);
   const [quizScore, setQuizScore] = useState(0);
   const [quizFeedback, setQuizFeedback] = useState("");
+  const lastNarratedRoutineQuestionId = useRef<string | null>(null);
 
   const selectedLearnCard = learnCards.find((card) => card.id === selectedLearnCardId) ?? learnCards[0];
   const clockComplete = screen === "clock" && clockQuestions.length > 0 && clockIndex >= clockQuestions.length;
@@ -734,21 +735,54 @@ export function TimeLearningClockApp({
       return;
     }
 
+    if (screen === "routine") {
+      if (routineFeedback) {
+        return;
+      }
+
+      if (routineComplete) {
+        if (lastNarratedRoutineQuestionId.current !== "complete") {
+          lastNarratedRoutineQuestionId.current = "complete";
+          speakText("Daily Routine Complete!");
+        }
+        return;
+      }
+
+      if (!currentRoutineQuestion?.prompt || lastNarratedRoutineQuestionId.current === currentRoutineQuestion.id) {
+        return;
+      }
+
+      lastNarratedRoutineQuestionId.current = currentRoutineQuestion.id;
+      speakText(currentRoutineQuestion.prompt);
+      return;
+    }
+
     if (
       (screen === "clock" && clockFeedback) ||
-      (screen === "routine" && routineFeedback) ||
       (screen === "quiz" && quizFeedback)
     ) {
       return;
     }
 
     speakText(currentNarration);
-  }, [clockFeedback, currentNarration, quizFeedback, routineFeedback, screen, voiceEnabled]);
+  }, [
+    clockFeedback,
+    currentNarration,
+    currentRoutineQuestion,
+    quizFeedback,
+    routineComplete,
+    routineFeedback,
+    screen,
+    voiceEnabled
+  ]);
 
   const toggleVoice = () => {
     setVoiceEnabled((current) => {
       const next = !current;
       if (next) {
+        if (screen === "routine") {
+          lastNarratedRoutineQuestionId.current = routineComplete ? "complete" : currentRoutineQuestion?.id ?? null;
+        }
         speakText(currentNarration);
       } else {
         stopSpeaking();
@@ -847,6 +881,7 @@ export function TimeLearningClockApp({
   };
 
   const startRoutineGame = () => {
+    lastNarratedRoutineQuestionId.current = null;
     setRoutineQuestions(generateDailyRoutineSession(sessionLength, difficulty));
     setRoutineIndex(0);
     setRoutineSelected(null);
